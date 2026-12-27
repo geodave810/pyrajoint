@@ -1,0 +1,103 @@
+# Builds the desktop programs when you push a version tag, e.g.
+#   git tag v0.5.0
+#   git push origin v0.5.0
+# and attaches them to a GitHub Release:
+#   Windows (x64), macOS (one file for Apple Silicon and Intel), Linux (x64).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release
+      - name: Package
+        shell: bash
+        run: |
+          mkdir pkg
+          cp target/release/pyrajoint.exe pkg/PyraJoint.exe
+          cp target/release/pyrajoint-cli.exe pkg/pyrajoint-cli.exe
+          cp README.md CHANGELOG.md COPYRIGHT.txt LICENSE.txt THIRD_PARTY_LICENSES.txt pkg/
+          7z a pyrajoint-windows-x64.zip ./pkg/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: pyrajoint-windows-x64.zip
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --target aarch64-apple-darwin
+      - run: cargo build --release --target x86_64-apple-darwin
+      - name: Package (universal binaries)
+        run: |
+          mkdir pkg
+          for b in pyrajoint pyrajoint-cli; do
+            lipo -create -output pkg/$b \
+              target/aarch64-apple-darwin/release/$b \
+              target/x86_64-apple-darwin/release/$b
+          done
+          mv pkg/pyrajoint pkg/PyraJoint
+          cp README.md CHANGELOG.md COPYRIGHT.txt LICENSE.txt THIRD_PARTY_LICENSES.txt pkg/
+          tar -czf pyrajoint-macos-universal.tar.gz -C pkg .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: pyrajoint-macos-universal.tar.gz
+
+  linux:
+    # 22.04 so the program also runs on older Linux versions
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux libraries for the window and file dialogs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
+      - run: cargo build --release
+      - name: Package
+        run: |
+          mkdir pkg
+          cp target/release/pyrajoint pkg/PyraJoint
+          cp target/release/pyrajoint-cli pkg/pyrajoint-cli
+          cp README.md CHANGELOG.md COPYRIGHT.txt LICENSE.txt THIRD_PARTY_LICENSES.txt pkg/
+          tar -czf pyrajoint-linux-x64.tar.gz -C pkg .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: pyrajoint-linux-x64.tar.gz
+
+  release:
+    # only for version tags; a manual run just leaves the files under Artifacts
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            pyrajoint-windows-x64.zip
+            pyrajoint-macos-universal.tar.gz
+            pyrajoint-linux-x64.tar.gz
+          generate_release_notes: true

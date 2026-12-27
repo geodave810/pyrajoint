@@ -1,0 +1,34 @@
+PyraJoint
+Copyright (C) 2026 David Bunch
+
+Source code: https://github.com/geodave810/pyrajoint
+
+PyraJoint is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version.
+
+PyraJoint is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE. See the GNU General Public License for more details. The
+full license is in LICENSE.txt, and at https://www.gnu.org/licenses/.
+
+
+WHAT YOU MAKE WITH PYRAJOINT IS YOURS
+
+The files PyraJoint makes (.scad files, STL files, cutting templates, cut lists
+and setups) can contain parts of PyraJoint. As an additional permission under
+section 7 of the GNU General Public License, version 3, you may use, change,
+share and sell those files, and anything you make from them, on any terms you
+like. The GNU General Public License does not apply to them.
+
+
+SOFTWARE BY OTHERS
+
+The web version comes with OpenSCAD, a separate program under the GNU General
+Public License, version 2 or later. That, and the libraries and fonts built
+into PyraJoint, belong to their own authors and stay under their own licenses:
+see THIRD_PARTY_LICENSES.txt.
+
+Check the sizes, and test the fit and strength of printed parts, before relying
+on them.

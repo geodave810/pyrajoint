@@ -1,0 +1,32 @@
+[package]
+name = "pyrajoint-web"
+version = "0.13.1"
+edition = "2021"
+description = "PyraJoint in the browser (WebAssembly). Built by build_web.bat."
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pyrajoint = { path = ".." }
+eframe = "0.29"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3.70", features = [
+    "Window",
+    "Document",
+    "Element",
+    "HtmlElement",
+    "HtmlCanvasElement",
+    "HtmlAnchorElement",
+    "Blob",
+    "BlobPropertyBag",
+    "Url",
+] }
+
+[profile.release]
+opt-level = 2
+lto = true

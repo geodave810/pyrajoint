@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22365a"/>
+      <stop offset="1" stop-color="#0f1a2c"/>
+    </linearGradient>
+    <linearGradient id="cu" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2a96f"/>
+      <stop offset="1" stop-color="#b8612e"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="url(#bg)"/>
+  <!-- back pipes (behind) -->
+  <g stroke-linecap="round" fill="none">
+    <path d="M38 168 L156 140 L222 180" stroke="#0a1220" stroke-width="15"/>
+    <path d="M38 168 L156 140 L222 180" stroke="#2c5a90" stroke-width="10"/>
+    <path d="M128 38 L156 140" stroke="#0a1220" stroke-width="14"/>
+    <path d="M128 38 L156 140" stroke="#87471f" stroke-width="9"/>
+  </g>
+  <circle cx="156" cy="140" r="9" fill="#179a9a" stroke="#0a1220" stroke-width="4"/>
+  <!-- front pipes -->
+  <g stroke-linecap="round" fill="none">
+    <path d="M38 168 L102 216 L222 180" stroke="#0a1220" stroke-width="18"/>
+    <path d="M38 168 L102 216 L222 180" stroke="#4f8fd6" stroke-width="13"/>
+    <path d="M128 38 L38 168 M128 38 L222 180 M128 38 L102 216" stroke="#0a1220" stroke-width="17"/>
+    <path d="M128 38 L38 168 M128 38 L222 180 M128 38 L102 216" stroke="url(#cu)" stroke-width="12"/>
+  </g>
+  <!-- fittings -->
+  <g fill="#22c3c3" stroke="#0a1220" stroke-width="4">
+    <circle cx="38" cy="168" r="13"/>
+    <circle cx="222" cy="180" r="13"/>
+    <circle cx="102" cy="216" r="13"/>
+    <circle cx="128" cy="38" r="15"/>
+  </g>
+</svg>

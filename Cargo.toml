@@ -1,0 +1,53 @@
+[package]
+name = "pyrajoint"
+version = "0.29.1"
+edition = "2021"
+default-run = "pyrajoint"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/geodave810/pyrajoint"
+publish = false
+description = "Pipe-frame pyramid calculator and 3D-printed fitting generator"
+
+build = "build.rs"
+
+[dependencies]
+eframe = "0.29"
+
+# Windows: puts assets/icon.ico into the .exe files (Explorer, taskbar)
+[build-dependencies]
+winresource = "0.1"
+
+# desktop only: file and folder dialogs
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rfd = "0.15"
+
+# web only (the web version is the web/ crate, built by build_web.bat)
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3.70", features = [
+    "Window",
+    "Document",
+    "Element",
+    "HtmlElement",
+    "HtmlCanvasElement",
+    "HtmlAnchorElement",
+    "Blob",
+    "BlobPropertyBag",
+    "Url",
+] }
+
+[[bin]]
+name = "pyrajoint"
+path = "src/bin/gui.rs"
+
+[[bin]]
+name = "pyrajoint-cli"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+
+# smaller web download
+[profile.release.package."*"]
+opt-level = 2

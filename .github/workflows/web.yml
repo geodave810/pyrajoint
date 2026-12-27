@@ -1,0 +1,63 @@
+# Builds the web (WebAssembly) version on every push to main.
+#  - Always: the built site is attached to the run as "pyrajoint-web"
+#    (Actions tab > run > Artifacts). Unzip it into any folder of your website.
+#  - GitHub Pages: set the repository variable DEPLOY_PAGES to true
+#    (Settings > Secrets and variables > Actions > Variables) and set
+#    Settings > Pages > Source to "GitHub Actions". Pages needs a public
+#    repository, or GitHub Pro for a private one.
+name: Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: web
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      - name: Build
+        # the same as build_web.bat; the page uses relative paths, so the
+        # same files work on Pages or in any folder of a website
+        run: |
+          wasm-pack build web --target web --release --out-dir site/pkg
+          cp COPYRIGHT.txt LICENSE.txt THIRD_PARTY_LICENSES.txt web/site/
+      - name: Check OpenSCAD's files
+        run: |
+          test -f web/site/openscad/openscad.wasm || echo "::warning::openscad.js and openscad.wasm are not in web/site/openscad: no STL files on this site (see README.txt there)"
+          ! grep -q "(FILL IN" web/site/openscad/README.txt || echo "::warning::Fill in OpenSCAD's version and source code in web/site/openscad/README.txt before publishing"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pyrajoint-web
+          path: web/site
+      - uses: actions/upload-pages-artifact@v3
+        if: vars.DEPLOY_PAGES == 'true'
+        with:
+          path: web/site
+
+  deploy:
+    if: vars.DEPLOY_PAGES == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
