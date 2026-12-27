@@ -3,6 +3,8 @@
 Calculator and 3D-printed fitting generator for pipe-frame pyramids and
 geodesic domes (PVC, EMT, copper, wood dowel; US and metric sizes).
 
+**Try the web version at: [PyraJoint](https://www.zewind.com/pyrajoint/)**
+
 - Shapes: mathematical (Great Pyramid, Kepler, equilateral, phi edge …),
   historical (Khafre, Red Pyramid, Cestius, Nubian …) or any edge/face angle.
 - Dimensions, joint angles, cut lengths with fitting allowances, and a
