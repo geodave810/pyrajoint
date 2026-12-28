@@ -2,7 +2,8 @@
 #   git tag v0.5.0
 #   git push origin v0.5.0
 # and attaches them to a GitHub Release:
-#   Windows (x64), macOS (one file for Apple Silicon and Intel), Linux (x64).
+#   Windows (x64), macOS (one file for Apple Silicon and Intel), Linux (x64),
+#   and the web version, ready to unzip into a folder of a website.
 name: Release
 
 on:
@@ -85,10 +86,33 @@ jobs:
           name: linux
           path: pyrajoint-linux-x64.tar.gz
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+      - name: Build and package
+        # the same as web.yml and build_web.bat
+        run: |
+          wasm-pack build web --target web --release --out-dir site/pkg
+          cp COPYRIGHT.txt LICENSE.txt THIRD_PARTY_LICENSES.txt web/site/
+          rm -f web/site/pkg/.gitignore
+          cd web/site
+          zip -r ../../pyrajoint-web.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: pyrajoint-web.zip
+
   release:
     # only for version tags; a manual run just leaves the files under Artifacts
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [windows, macos, linux]
+    needs: [windows, macos, linux, web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -100,4 +124,5 @@ jobs:
             pyrajoint-windows-x64.zip
             pyrajoint-macos-universal.tar.gz
             pyrajoint-linux-x64.tar.gz
+            pyrajoint-web.zip
           generate_release_notes: true

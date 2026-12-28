@@ -67,7 +67,8 @@ pub struct FittingParams {
     /// Rectangular wood, sloping pieces (pyramid edges, dome struts, star):
     /// wide side out (flat), else on edge (narrow side out: stiffer).
     pub rect_slope_flat: bool,
-    /// Screw hole through each square socket's inside face, mm (0 = none).
+    /// Screw hole through each socket's wall, halfway along the pipe or wood
+    /// in it, mm (0 = none).
     pub screw_d: f64,
     /// Round pipe, dome hubs: sockets are teardrops inside and out, running
     /// to a full 45 deg point; else round outside, the point flattened.
@@ -102,6 +103,13 @@ impl CornerStyle {
 pub const TD_TIP: f64 = 1.0;
 
 impl FittingParams {
+    /// The .scad line for the screw holes in round sockets.
+    pub(crate) fn screw_line(&self) -> String {
+        format!(
+            "screw_d = {:.2};        // screw hole through each socket's wall, halfway along the pipe in it (0 = none)",
+            self.screw_d
+        )
+    }
     pub fn new(pipe_od: f64, clearance: f64) -> Self {
         FittingParams {
             pipe_od,
@@ -646,6 +654,7 @@ fn header(title: &str, shape: &Shape, pipe_name: &str, p: &FittingParams, s: &St
             "ridge_arc = {:.1};      // degrees of ring present (360 = full ring)",
             p.ridge_arc
         ),
+        p.screw_line(),
         format!(
             "foot = {:.2};           // sockets-up style only: flat cut under the joint",
             p.foot
@@ -760,6 +769,12 @@ module arm_ridge(a, o, stop) {
         circle(d = ridge_h, $fn = 4);
 }
 
+// Screw hole from the axis of a socket along a out through its wall on the
+// side facing u, halfway along the pipe in it.
+module pipe_screw(a, u, stop) if (screw_d > 0)
+    translate(a * (stop + socket_depth / 2)) frame(unit(u), a)
+        cylinder(d = screw_d, h = outer_d, $fn = 16);
+
 // A joint of n sockets meeting at the origin.
 module joint(axes, outs, stops, lengths, chamfer, inner = false) {
     n = len(axes);
@@ -770,6 +785,8 @@ module joint(axes, outs, stops, lengths, chamfer, inner = false) {
             for (i = [0:n-1]) arm_outer(axes[i], outs[i], lengths[i], chamfer);
         }
         for (i = [0:n-1]) arm_bore(axes[i], outs[i], lengths[i]);
+        // (on the side that is up when printed, across from the stop ridge)
+        for (i = [0:n-1]) pipe_screw(axes[i], -outs[i], stops[i]);
         // round inside where the bores meet, matching the outside sphere,
         // so no flat bore ends hang down to a point there
         if (inner) sphere(d = bore_d, $fn = outer_fn);
@@ -851,6 +868,8 @@ module simple_joint(axes, outs, stops, lengths, up, hb, with_fins) {
             if (with_fins) fins(axes, up, hb);
         }
         for (i = [0:n - 1]) pipe_s(axes[i], outs[i], bore_d, lengths[i] + 1, bore_fn);
+        // (on the side that is up when printed, across from the stop ridge)
+        for (i = [0:n - 1]) pipe_screw(axes[i], -outs[i], stops[i]);
     }
     for (i = [0:n - 1])
         difference() {
@@ -1424,6 +1443,10 @@ module hub() {
         }
         for (i = [0:h_n - 1]) hub_bore(i, h_len);
         hub_middle();
+        // 45 deg to the side of straight up, where the wall is against the
+        // pipe (under a teardrop's point there is a gap)
+        for (i = [0:h_n - 1])
+            pipe_screw(h_axes[i], h_up[i] + cross(h_axes[i], h_up[i]), h_stop);
     }
     for (i = [0:h_n - 1])
         difference() {
@@ -1521,6 +1544,7 @@ pub fn hub_scad(
             "ridge_arc = {:.1};      // degrees of ring present (360 = full ring)",
             p.ridge_arc
         ),
+        p.screw_line(),
         "teardrop = true;        // pointed top on each bore, up to its mouth, so it prints without sagging".into(),
         format!(
             "td_full = {};         // sockets are teardrops inside and out, to a full 45 deg point (false: round outside, point flattened)",

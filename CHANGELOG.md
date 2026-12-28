@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.30.1
+- Web version: build_web.bat can put a link back to your own site at the top of
+  the page. The address goes in home_link.txt, which git ignores, so copies
+  built by GitHub or by others don't have it.
+
+## v0.30.0
+- Screw holes for round pipe: a "Screw hole" setting for pyramid corners and
+  tops, dome hubs and star joints, like the one for square and rectangular
+  wood. One hole per socket, halfway along the pipe in it: on the outside of a
+  pyramid or star, on the inside of a dome. Off unless you turn it on (command
+  line: --screw 4mm). Stops and cut lengths are unchanged.
+- GitHub releases include the web version, pyrajoint-web.zip.
+
 ## v0.29.1
 - PyraJoint is now free software under the GNU General Public License, version
   3 or later (LICENSE.txt, COPYRIGHT.txt). The files and fittings people make

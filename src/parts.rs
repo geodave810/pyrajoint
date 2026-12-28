@@ -239,6 +239,18 @@ fn ridge(c: V, a: V, x: V, stop: f64, p: &FittingParams) -> Sdf {
     }
 }
 
+/// Screw hole from the axis of a round socket along a (from c) out through
+/// its wall on the side facing u, halfway along the pipe in it.
+fn pipe_screw(c: V, a: V, u: V, stop: f64, p: &FittingParams) -> Option<Sdf> {
+    (p.screw_d > 0.0).then(|| Sdf::Cyl {
+        o: add(c, mul(a, stop + p.socket_depth / 2.0)),
+        a: unit(u),
+        r: p.screw_d / 2.0,
+        t0: 0.0,
+        t1: p.outer_d(),
+    })
+}
+
 /// A joint printed with its centre hb above the bed, sockets along axes
 /// (print coordinates, +z up), cut flush at the bed.
 fn simple_joint(
@@ -282,6 +294,15 @@ fn simple_joint(
     let mut inner = vec![Sdf::Sphere { c, r: r_in }];
     for i in 0..axes.len() {
         inner.push(bore(i));
+    }
+    for (a, stop) in axes.iter().zip(stops) {
+        // on the side that is up when printed, across from the stop ridge
+        let x = if a[2].abs() > 0.999 {
+            perp(*a, [1.0, 0.0, 0.0])
+        } else {
+            perp(*a, [0.0, 0.0, -1.0])
+        };
+        inner.extend(pipe_screw(c, *a, mul(x, -1.0), *stop, p));
     }
     let mut parts = vec![Sdf::diff(Sdf::union(outer), Sdf::union(inner))];
     for i in 0..axes.len() {
@@ -711,6 +732,12 @@ pub fn dome_hub(sockets: &[V], stop: f64, p: &FittingParams) -> Sdf {
     } else {
         bores.push(ball);
         bores.push(roof(top));
+    }
+    for a in sockets {
+        // 45 degrees to the side of straight up, where the wall is against
+        // the pipe (under a teardrop's point there is a gap)
+        let u = perp(*a, [0.0, 0.0, 1.0]);
+        bores.extend(pipe_screw(c, *a, add(u, cross(*a, u)), stop, p));
     }
     let mut parts = vec![Sdf::diff(Sdf::union(body), Sdf::union(bores))];
     for i in 0..sockets.len() {
@@ -1940,6 +1967,81 @@ mod tests {
                         on(1.2)
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn round_sockets_get_screw_holes() {
+        use crate::dome::{build, Portion};
+        let d = build(2, Portion::Half, true, 3658.0).unwrap();
+        let star = crate::models::star(1828.8, &pvc());
+        let make = |screw: f64, sides: u32| {
+            let mut p = pvc();
+            p.screw_d = screw;
+            let shape = Shape::with_sides(1828.8, AngleSpec::Edge(51.854), sides);
+            let mut v = pyramid_parts(&shape, "x", &p);
+            v.truncate(2);
+            v.extend(star_parts(&star, "x", &p).into_iter().take(2));
+            v.extend(
+                dome_parts(&d, "x", &p, &scad::dome_stops(&d, &p, false))
+                    .into_iter()
+                    .take(3),
+            );
+            v
+        };
+        for sides in [4, 8] {
+            for (with, without) in make(4.0, sides).iter().zip(make(0.0, sides)) {
+                if sides == 8 && !with.name.contains("top") {
+                    continue;
+                }
+                // each hole takes out a 4 mm plug of the 3 mm wall, and no
+                // more than that: nothing else is in its way
+                let plug = std::f64::consts::PI * 4.0 * 3.0;
+                let sockets = if with.name.contains("top") {
+                    sides as f64
+                } else if with.name.contains("corner") {
+                    3.0
+                } else if with.name.contains("cross") {
+                    4.0
+                } else {
+                    let k = d.hub_types.iter().position(|h| with.name.contains(&h.name));
+                    d.hub_types[k.unwrap()].sockets.len() as f64
+                };
+                let (a, b) = (
+                    with.solid.as_ref().unwrap(),
+                    without.solid.as_ref().unwrap(),
+                );
+                let (lo, hi) = b.bbox();
+                let (g, mut cut) = (0.5, 0usize);
+                let n = |k: usize| ((hi[k] - lo[k]) / g) as usize + 1;
+                for i in 0..n(0) {
+                    for j in 0..n(1) {
+                        let mut k = 0;
+                        while k < n(2) {
+                            let q = [
+                                lo[0] + i as f64 * g,
+                                lo[1] + j as f64 * g,
+                                lo[2] + k as f64 * g,
+                            ];
+                            let was = b.eval(q);
+                            // solid stays solid, and air air, within these
+                            let mut free = was;
+                            if was < 0.0 {
+                                let now = a.eval(q);
+                                cut += (now >= 0.0) as usize;
+                                free = -now;
+                            }
+                            k += ((free * 0.95 / g) as usize).max(1);
+                        }
+                    }
+                }
+                let each = cut as f64 * g * g * g / sockets;
+                assert!(
+                    (each / plug - 1.0).abs() < 0.12,
+                    "{} {sides}: {each} {plug}",
+                    with.name
+                );
             }
         }
     }

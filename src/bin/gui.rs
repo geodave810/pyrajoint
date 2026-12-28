@@ -20,6 +20,9 @@ use std::sync::Arc;
 const COPYRIGHT: &str = "© 2026 David Bunch. Free software: GNU GPL v3 or later.";
 /// Where people get the source code (the license asks for this).
 const SOURCE_URL: &str = "https://github.com/geodave810/pyrajoint";
+/// The site this copy is on, linked at the top of the page. build_web.bat sets
+/// it from home_link.txt; without that file there is no link.
+const HOME_LINK: Option<&str> = option_env!("PYRAJOINT_HOME_LINK");
 
 fn setup_style(ctx: &egui::Context) {
     ctx.style_mut(|st| {
@@ -328,6 +331,8 @@ struct Setup {
     /// Screw hole through each square socket, and its diameter, mm.
     screw_on: bool,
     screw_d: f64,
+    /// The same in round pipe's sockets.
+    screw_pipe: bool,
     stock_ft: f64,
     /// Stock length typed in rather than picked from the pipe type's list.
     stock_custom: bool,
@@ -446,6 +451,7 @@ impl Default for Setup {
             rect_dome_flat: true,
             screw_on: true,
             screw_d: 4.0,
+            screw_pipe: false,
             stock_ft: 10.0,
             stock_custom: false,
             kerf_mm: 2.0,
@@ -771,7 +777,10 @@ impl App {
             rect: self.pipe_rect(),
             rect_flat: !self.cfg.rect_on_edge,
             rect_slope_flat: self.strut_flat(),
-            screw_d: if self.cfg.screw_on {
+            screw_d: if match self.pipe_rect() {
+                Some(_) => self.cfg.screw_on,
+                None => self.cfg.screw_pipe,
+            } {
                 self.cfg.screw_d
             } else {
                 0.0
@@ -783,7 +792,11 @@ impl App {
     /// Pipe stops for the generated fittings (cached; the search is not free).
     fn stops(&mut self) -> Stops {
         let shape = Shape::with_sides(1000.0, self.angle(), self.cfg.sides);
-        let p = self.fitting_params();
+        // (the screw hole doesn't move the stops)
+        let p = FittingParams {
+            screw_d: 0.0,
+            ..self.fitting_params()
+        };
         if let Some((a, n, cp, st)) = self.stops_cache {
             if a == shape.edge_angle && n == shape.sides && cp == p {
                 return st;
@@ -1164,6 +1177,25 @@ impl App {
     }
 
     fn menu_ui(&mut self, ctx: &egui::Context) {
+        if let Some(url) = HOME_LINK.map(str::trim).filter(|u| u.starts_with("http")) {
+            let name = url
+                .trim_start_matches("https://")
+                .trim_start_matches("http://")
+                .trim_start_matches("www.")
+                .trim_end_matches('/');
+            egui::TopBottomPanel::top("home").show(ctx, |ui| {
+                ui.add_space(2.0);
+                let col = if ui.visuals().dark_mode {
+                    Color32::from_rgb(255, 185, 80)
+                } else {
+                    Color32::from_rgb(170, 85, 0)
+                };
+                // (the font has no thin arrow)
+                let text = egui::RichText::new(format!("⬅ {name}")).color(col);
+                ui.hyperlink_to(text, url);
+                ui.add_space(2.0);
+            });
+        }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| {
             egui::menu::bar(ui, |ui| {
                 ui.menu_button("File", |ui| {
@@ -1548,6 +1580,7 @@ impl Setup {
             format!("rect_dome_flat = {}", self.rect_dome_flat),
             format!("screw_on = {}", self.screw_on),
             format!("screw_d = {}", self.screw_d),
+            format!("screw_pipe = {}", self.screw_pipe),
             format!("dome_by_strut = {}", self.dome_by_strut),
             format!("dome_strut = {}", self.dome_strut),
             format!("dome_strut_len = {}", self.dome_strut_len),
@@ -1719,6 +1752,7 @@ impl Setup {
         c.rect_dome_flat = flag("rect_dome_flat", c.rect_dome_flat);
         c.screw_on = flag("screw_on", c.screw_on);
         c.screw_d = num("screw_d", c.screw_d);
+        c.screw_pipe = flag("screw_pipe", c.screw_pipe);
         c.dome_by_strut = flag("dome_by_strut", c.dome_by_strut);
         c.dome_strut = num("dome_strut", 0.0) as usize;
         c.dome_strut_len = num("dome_strut_len", c.dome_strut_len);
@@ -2191,13 +2225,14 @@ impl App {
                     ))
                     .weak(),
                 );
-                self.wood_ui(ui);
+                self.sockets_ui(ui);
                 self.wood_save_ui(
                     ui,
                     "Corners and the top print outside face down, sockets rising toward the inside, on slanted props.",
                 );
                 return;
             }
+            self.sockets_ui(ui);
             ui.label("Corner on the print bed");
             ui.radio_value(
                 &mut self.cfg.fit_corner_style,
@@ -3537,7 +3572,11 @@ impl App {
     /// The star's sizes. Where its pipes stop is slow to work out (this is
     /// asked for several times in every frame), so it is kept.
     fn star_data(&mut self) -> models::Star {
-        let p = self.fitting_params();
+        // (the screw hole doesn't move the stops)
+        let p = FittingParams {
+            screw_d: 0.0,
+            ..self.fitting_params()
+        };
         let stops = match &self.star_cache {
             Some((q, s)) if *q == p => *s,
             _ => {
@@ -3681,9 +3720,16 @@ impl App {
         }
     }
 
-    /// Square or rectangular wood: how it sits, and the screw hole.
-    fn wood_ui(&mut self, ui: &mut egui::Ui) {
+    /// The screw hole, and for square or rectangular wood how it sits.
+    fn sockets_ui(&mut self, ui: &mut egui::Ui) {
         let Some((w, h)) = self.pipe_rect() else {
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut self.cfg.screw_pipe, "Screw hole")
+                    .on_hover_text("A hole through each socket's wall, halfway along the pipe in it, for a screw to hold the pipe. On the outside of a pyramid or star, on the inside of a dome.");
+                if self.cfg.screw_pipe {
+                    drag(ui, &mut self.cfg.screw_d, 0.1, 1.0, 10.0, " mm");
+                }
+            });
             return;
         };
         {
@@ -3755,7 +3801,7 @@ impl App {
     }
 
     fn dome_fittings_ui(&mut self, ui: &mut egui::Ui) {
-        self.wood_ui(ui);
+        self.sockets_ui(ui);
         if self.pipe_rect().is_none() {
             ui.checkbox(&mut self.cfg.fit_teardrop, "Teardrop sockets")
                 .on_hover_text("On: each socket is a teardrop inside and out, running up to a 45° point, so its ceiling prints without sagging. The pipe still sits in the round part. Off: round outside, with the ceiling's point flattened to a narrow strip.");
@@ -4298,13 +4344,14 @@ impl App {
             .weak(),
         );
         if self.pipe_rect().is_some() {
-            self.wood_ui(ui);
+            self.sockets_ui(ui);
             self.wood_save_ui(
                 ui,
                 "Corners print point down, their three sockets rising 54.7°; crossings print flat, all four sockets level.",
             );
             return;
         }
+        self.sockets_ui(ui);
         ui.checkbox(&mut self.cfg.fit_fins, "Fins under the joint")
             .on_hover_text("Thin fins (support wall thick) from the bed up to the low point between the lower sockets.");
         ui.label(

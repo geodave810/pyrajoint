@@ -45,12 +45,20 @@ and into the desktop downloads for you. After updating libraries (`cargo update`
 
 ## 3. Upload the code
 
-Either use GitHub Desktop (File > Add local repository > the project folder >
-Publish), or in PowerShell in the project folder:
+With GitHub Desktop (it makes the repository on GitHub too, so skip step 2):
+
+1. File > New repository. Name: `pyrajoint`. Local path: the folder that
+   **contains** the project folder. The line at the bottom must show the
+   project folder itself, not a second `pyrajoint` inside it. Leave README
+   unticked, and Git ignore and License at None. Create repository.
+2. If the Changes tab lists files, type a summary and Commit to main.
+3. Publish repository, with "Keep this code private" unticked.
+
+Or, after step 2, in PowerShell in the project folder:
 
     git init
     git add .
-    git commit -m "PyraJoint v0.29.1"
+    git commit -m "PyraJoint v0.30.1"
     git branch -M main
     git remote add origin https://github.com/geodave810/pyrajoint.git
     git push -u origin main
@@ -76,19 +84,24 @@ a private one. Then:
    New repository variable: `DEPLOY_PAGES` = `true`
 3. Actions > Web > **Run workflow** (or push any change)
 
+For a link back to your own site at the top of the page ("← example.com"), put
+the site's address in a file called `home_link.txt` next to `build_web.bat`
+before building. Git ignores that file, so GitHub's own builds have no link.
+
 ## 5. Windows, macOS and Linux downloads
 
 Bump `version` in Cargo.toml and add a CHANGELOG entry, commit, push, then:
 
-    git tag v0.29.1
-    git push origin v0.29.1
+    git tag v0.30.1
+    git push origin v0.30.1
 
-Actions > Release builds all three. When it finishes, the repository's
+Actions > Release builds them all. When it finishes, the repository's
 **Releases** page has:
 
 - `pyrajoint-windows-x64.zip` (PyraJoint.exe + pyrajoint-cli.exe)
 - `pyrajoint-macos-universal.tar.gz` (Apple Silicon and Intel)
 - `pyrajoint-linux-x64.tar.gz`
+- `pyrajoint-web.zip` (the web version, to unzip into a folder of a website)
 
 While the repository is private, its releases are private too.
 

@@ -680,6 +680,7 @@ fn joint_scad(
             "ridge_arc = {:.1};      // degrees of ring present (360 = full ring)",
             p.ridge_arc
         ),
+        p.screw_line(),
         format!(
             "fins = {};           // thin fins under the low point between the lower sockets",
             p.fins

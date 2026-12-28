@@ -58,8 +58,9 @@ DOME
                       side out) unless --on-edge
   --round-sockets     dome hubs for round pipe: sockets round outside instead of
                       teardrop shaped (their pointed roof is then flattened)
-  --screw D           screw hole through each square socket's inside face
-                      (default 4mm, 0 = none)
+  --screw D           screw hole through each socket's wall, for pyramids, domes and
+                      stars (default 4mm for square and rectangular wood, none for
+                      round pipe; 0 = none)
 
 SHAPE (default: --preset egyptian-edge)
   --preset KEY        giza | kepler | equilateral | square | egyptian-edge | phi-edge |
@@ -280,6 +281,8 @@ fn fitting_params(o: &Opts) -> Result<(String, scad::FittingParams), String> {
     p.td_full = !o.contains_key("round-sockets");
     if let Some(v) = len_opt(o, "screw", 1.0)? {
         p.screw_d = v;
+    } else if p.rect.is_none() {
+        p.screw_d = 0.0;
     }
     if let Some(v) = len_opt(o, "wall", 1.0)? {
         p.wall = v;
